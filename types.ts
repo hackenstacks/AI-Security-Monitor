@@ -12,12 +12,25 @@ export interface Settings {
   soundSensitivity: number;
   recordingDuration: number;
   autoSync: boolean;
-  // Advanced Cloud Settings
+  
+  // Cloud
   cloudProvider: 'google-drive' | 'dropbox' | 'custom';
+  cloudConnected: boolean; // New: Track connection state
+  cloudUser: string | null; // New: Display connected user
   customEndpoint: string;
   cloudApiKey: string;
+  
+  // Security
+  encryptionEnabled: boolean;
+  encryptionAlgorithm: 'AES-256-GCM' | 'ChaCha20-Poly1305';
   encryptionKey: string;
-  // AI Settings
+  
+  // Remote Access
+  remoteAccessEnabled: boolean;
+  remotePort: number;
+  remoteToken: string;
+
+  // AI
   aiModel: string;
 }
 

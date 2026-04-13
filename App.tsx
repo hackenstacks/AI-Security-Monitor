@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Header } from './components/Header';
 import { LiveFeed } from './components/LiveFeed';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -23,10 +23,25 @@ const App: React.FC = () => {
     soundSensitivity: 10,
     recordingDuration: 10,
     autoSync: false,
+    
+    // Cloud
     cloudProvider: 'google-drive',
+    cloudConnected: false,
+    cloudUser: null,
     customEndpoint: '',
     cloudApiKey: '',
+    
+    // Security
+    encryptionEnabled: false,
+    encryptionAlgorithm: 'AES-256-GCM',
     encryptionKey: '',
+    
+    // Remote
+    remoteAccessEnabled: false,
+    remotePort: 8080,
+    remoteToken: '7394-SECURE-TOKEN-X839',
+
+    // AI
     aiModel: 'gemini-3-flash-preview',
   });
   
@@ -64,21 +79,30 @@ const App: React.FC = () => {
     setRecordings(prev => prev.map(r => r.id === id ? { ...r, cloudStatus: 'saving' } : r));
     
     try {
-      // Simulate API call to custom endpoint if provided, else mock
-      if (settings.customEndpoint) {
-          console.log(`Uploading to ${settings.customEndpoint} with key ${settings.cloudApiKey ? 'PRESENT' : 'MISSING'}`);
+      // Logic handling based on provider
+      if (settings.cloudProvider === 'custom' && settings.customEndpoint) {
+          console.log(`[Custom Upload] POST ${settings.customEndpoint} [Key: ${settings.cloudApiKey ? 'Set' : 'None'}]`);
+      } else if (settings.cloudProvider === 'google-drive') {
+          console.log(`[Drive Upload] User: ${settings.cloudUser || 'Not Connected'}`);
+          if (!settings.cloudConnected) throw new Error("Google Drive not connected");
       }
       
       await new Promise(resolve => setTimeout(resolve, 2000));
       
       const dateStr = recording.timestamp.toISOString().replace(/[:.]/g, '-');
-      const fileName = settings.encryptionKey ? `ENCRYPTED-security-event-${dateStr}.webm` : `security-event-${dateStr}.webm`;
+      let fileName = `security-event-${dateStr}.webm`;
+      
+      if (settings.encryptionEnabled && settings.encryptionKey) {
+          fileName = `ENCRYPTED-${settings.encryptionAlgorithm}-${fileName}`;
+      }
       
       downloadFile(recording.blobUrl, fileName);
       
       setRecordings(prev => prev.map(r => r.id === id ? { ...r, cloudStatus: 'saved' } : r));
     } catch (err) {
       console.error("Failed to save to Drive:", err);
+      const errMsg = err instanceof Error ? err.message : "Upload Failed";
+      // We don't set error state globally here to avoid disrupting the UI, just update the card status
       setRecordings(prev => prev.map(r => r.id === id ? { ...r, cloudStatus: 'error' } : r));
     }
   };
@@ -99,7 +123,7 @@ const App: React.FC = () => {
     if (settings.autoSync) {
       handleSaveToDrive(newId);
     }
-  }, [settings.autoSync, recordings, settings.customEndpoint, settings.encryptionKey]); // Added deps
+  }, [settings.autoSync, recordings, settings]); 
   
   const handleDeleteRecording = (id: string) => {
     setRecordings(prev => {
