@@ -7,6 +7,7 @@ import { RecordingsGallery } from './components/RecordingsGallery';
 import { FaceRegistry } from './components/FaceRegistry';
 import { HelpModal } from './components/HelpModal';
 import { analyzeFrame } from './services/geminiService';
+import { uploadFileToDrive } from './services/driveService';
 import type { Recording, Settings, Face, AppView } from './types';
 import { captureFrameFromVideo } from './utils/imageUtils';
 
@@ -28,6 +29,7 @@ const App: React.FC = () => {
     cloudProvider: 'google-drive',
     cloudConnected: false,
     cloudUser: null,
+    googleClientId: '',
     customEndpoint: '',
     cloudApiKey: '',
     
@@ -79,30 +81,27 @@ const App: React.FC = () => {
     setRecordings(prev => prev.map(r => r.id === id ? { ...r, cloudStatus: 'saving' } : r));
     
     try {
-      // Logic handling based on provider
-      if (settings.cloudProvider === 'custom' && settings.customEndpoint) {
-          console.log(`[Custom Upload] POST ${settings.customEndpoint} [Key: ${settings.cloudApiKey ? 'Set' : 'None'}]`);
-      } else if (settings.cloudProvider === 'google-drive') {
-          console.log(`[Drive Upload] User: ${settings.cloudUser || 'Not Connected'}`);
-          if (!settings.cloudConnected) throw new Error("Google Drive not connected");
-      }
-      
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
       const dateStr = recording.timestamp.toISOString().replace(/[:.]/g, '-');
       let fileName = `security-event-${dateStr}.webm`;
       
       if (settings.encryptionEnabled && settings.encryptionKey) {
           fileName = `ENCRYPTED-${settings.encryptionAlgorithm}-${fileName}`;
       }
-      
-      downloadFile(recording.blobUrl, fileName);
+
+      if (settings.cloudProvider === 'custom' && settings.customEndpoint) {
+          console.log(`[Custom Upload] POST ${settings.customEndpoint}`);
+          downloadFile(recording.blobUrl, fileName); 
+      } else if (settings.cloudProvider === 'google-drive') {
+          if (!settings.cloudConnected) throw new Error("Google Drive not connected");
+          console.log(`[Drive Upload] User: ${settings.cloudUser || 'Not Connected'}`);
+          await uploadFileToDrive(recording.blobUrl, fileName, 'video/webm');
+      } else {
+          downloadFile(recording.blobUrl, fileName); 
+      }
       
       setRecordings(prev => prev.map(r => r.id === id ? { ...r, cloudStatus: 'saved' } : r));
     } catch (err) {
-      console.error("Failed to save to Drive:", err);
-      const errMsg = err instanceof Error ? err.message : "Upload Failed";
-      // We don't set error state globally here to avoid disrupting the UI, just update the card status
+      console.error("Failed to save to Cloud:", err);
       setRecordings(prev => prev.map(r => r.id === id ? { ...r, cloudStatus: 'error' } : r));
     }
   };

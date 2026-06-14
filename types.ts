@@ -17,6 +17,7 @@ export interface Settings {
   cloudProvider: 'google-drive' | 'dropbox' | 'custom';
   cloudConnected: boolean; // New: Track connection state
   cloudUser: string | null; // New: Display connected user
+  googleClientId: string; // New: For direct OAuth integration
   customEndpoint: string;
   cloudApiKey: string;
   
